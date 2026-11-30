@@ -415,6 +415,18 @@ class ConciergeChatTest extends TestCase
         $this->assertStringNotContainsString('+6281234', $prompt);
     }
 
+    public function test_the_concierge_knows_the_real_unit_type_names_without_a_tool_call(): void
+    {
+        $this->apartment->unitTypes()->create(['name' => 'Hidden Loft', 'slug' => 'hidden-loft', 'monthly_price' => 1, 'max_adults' => 2, 'is_active' => false, 'sort_order' => 9]);
+        $this->fakeReply();
+
+        $this->postJson('/demo/concierge/message', ['guest_token' => $this->startConversation(), 'message' => 'What unit types do you have?'])->assertOk();
+
+        $prompt = $this->systemPromptOfLastRequest();
+        $this->assertStringContainsString('Unit types (use these names and slugs): Deluxe King (deluxe-king)', $prompt);
+        $this->assertStringNotContainsString('Hidden Loft', $prompt);
+    }
+
     public function test_unknown_units_and_invalid_scenes_are_not_trusted(): void
     {
         $this->fakeReply();
