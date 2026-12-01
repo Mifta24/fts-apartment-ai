@@ -48,7 +48,7 @@ function createAiState() {
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let current = null;
     let stage = null;
-    let character = null;
+    let character = [];
     let pose = null;
     let rhythm = null;
     let settle = null;
@@ -113,7 +113,10 @@ function createAiState() {
 
         const next = resolve();
         window.clearTimeout(idleTimer);
-        if (next === current) return;
+        if (next === current) {
+            if (current && !reducedMotion.matches && targetsChanged()) move(current);
+            return;
+        }
 
         // Hand-overs (reply received → voice starts, voice ends → mic reopens) leave a gap of a few
         // milliseconds with nothing active; wait a moment before falling back to idle so the
@@ -145,15 +148,21 @@ function createAiState() {
 
     // --- motion -------------------------------------------------------------
 
-    /** What moves: the visible character picture, or every matching avatar. */
-    function characterElements() {
-        if (character?.every((element) => element.isConnected) && character.length) return character;
+    /** Laid out and actually seen: a closed panel (hidden, or faded to 0) does not count. */
+    const shown = (element) => element.getClientRects().length > 0
+        && (typeof element.checkVisibility !== 'function'
+            || element.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+
+    /** What moves: the visible character picture, or every matching avatar that is seen. */
+    function targets() {
         const selector = stage?.dataset.aiCharacter || '.stage-character';
-        character = [...document.querySelectorAll(selector)].filter((element) => element.getClientRects().length > 0);
-        character.forEach((element) => {
-            element.style.transformOrigin = avatarMode() ? '50% 50%' : '50% 100%';
-        });
-        return character;
+        return [...document.querySelectorAll(selector)].filter((element) => typeof element.animate === 'function' && shown(element));
+    }
+
+    /** A panel opened or closed: what is seen is no longer what moves. */
+    function targetsChanged() {
+        const next = targets();
+        return next.length !== character.length || next.some((element, index) => element !== character[index]);
     }
 
     const avatarMode = () => stage?.dataset.aiMotion === 'avatar';
@@ -177,12 +186,14 @@ function createAiState() {
             return;
         }
 
-        const elements = characterElements().filter((element) => typeof element.animate === 'function');
+        const elements = targets();
+        character = elements;
         const { lean, rhythm: [values, duration, easing] } = MOTION[state];
         const avatar = avatarMode();
         const next = [];
 
         elements.forEach((element) => {
+            element.style.transformOrigin = avatar ? '50% 50%' : '50% 100%';
             const style = getComputedStyle(element);
             const fromRotate = style.rotate === 'none' ? '0deg' : style.rotate;
             const fromScale = style.scale === 'none' ? '1' : style.scale;
@@ -259,7 +270,9 @@ function createAiState() {
     }
 
     function start() {
-        new MutationObserver(schedule).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
+        new MutationObserver(schedule).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden'] });
+        // Panels fade in and out; look again once they have finished.
+        ['transitionend', 'animationend'].forEach((type) => document.addEventListener(type, schedule, true));
         document.addEventListener('visibilitychange', syncVisibility);
         window.addEventListener('pageshow', (event) => {
             if (!event.persisted) return;
@@ -270,10 +283,7 @@ function createAiState() {
         let resizeTimer = null;
         window.addEventListener('resize', () => {
             window.clearTimeout(resizeTimer);
-            resizeTimer = window.setTimeout(() => {
-                character = null;
-                if (current) move(current);
-            }, 250);
+            resizeTimer = window.setTimeout(() => current && move(current), 250);
         });
         // Expiry has to happen even when nothing on the page changes.
         window.setInterval(() => (reported.size || seenSince.size) && schedule(), 4000);
