@@ -1,3 +1,4 @@
+import { aiState } from './ai-state';
 /**
  * AI Concierge chat panel. Vanilla JS, no framework: sends guest messages to
  * the Laravel backend and renders both plain text and the structured
@@ -924,6 +925,7 @@ function initConcierge() {
         window.apartmentSound?.play('sent');
         scrollToBottom();
         setBusy(true);
+        const endThinking = aiState.track('thinking');
 
         try {
             const data = await api(config.messageUrl, { guest_token: guestToken, message: text, locale: config.locale, ...uiContext() });
@@ -937,6 +939,7 @@ function initConcierge() {
         } catch (err) {
             messagesEl.appendChild(errorCard(text, err));
         } finally {
+            endThinking();
             setBusy(false);
             scrollToBottom();
         }
