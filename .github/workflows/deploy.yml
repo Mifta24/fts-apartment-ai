@@ -46,16 +46,11 @@ jobs:
           export NODENV_VERSION=24
           cd "${{ secrets.DEPLOY_PATH }}"
 
-          # Refuses to run if someone changed tracked files on the server by hand.
-          git merge --ff-only deploy
-
-          composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader
-          npm ci --no-audit --no-fund
-          npm run build
-          php artisan migrate --force
-          php artisan optimize
-          # Workers keep the old code in memory until told to restart.
-          php artisan queue:restart
+          # fts-deploy holds the site's deploy lock for every step, builds Vite into a private
+          # directory and switches the manifest and the Laravel caches by rename, so pages keep
+          # working during the deploy and a failed build leaves the live assets alone.
+          # The merge refuses to run if someone changed tracked files on the server by hand.
+          fts-deploy --via github-actions release ff:deploy composer npm-ci build migrate optimize queue-restart
 
           git log --oneline -1
           REMOTE
