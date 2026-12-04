@@ -433,7 +433,7 @@ class ConciergeService
             "Current scene: {$scene}",
             'Selected unit: '.($unit ? "{$unit->name} (slug: {$unit->slug})" : 'none'),
             'Selected facility: '.($conversation->selectedFacility?->title ?? 'none'),
-            'Unit types (use these names and slugs): '.$conversation->apartment->unitTypes()->where('is_active', true)->orderBy('sort_order')->get()->map(fn ($unitType) => "{$unitType->name} ({$unitType->slug})")->implode(', '),
+            'Unit types (use these names and slugs; when the guest asks what you offer or which units exist, name them from this list in the reply, in any language): '.$conversation->apartment->unitTypes()->where('is_active', true)->orderBy('sort_order')->get()->map(fn ($unitType) => "{$unitType->name} ({$unitType->slug})")->implode(', '),
         ];
 
         $draft = $conversation->reservation_state;

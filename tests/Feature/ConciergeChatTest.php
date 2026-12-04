@@ -423,7 +423,7 @@ class ConciergeChatTest extends TestCase
         $this->postJson('/demo/concierge/message', ['guest_token' => $this->startConversation(), 'message' => 'What unit types do you have?'])->assertOk();
 
         $prompt = $this->systemPromptOfLastRequest();
-        $this->assertStringContainsString('Unit types (use these names and slugs): Deluxe King (deluxe-king)', $prompt);
+        $this->assertStringContainsString('Unit types (use these names and slugs; when the guest asks what you offer or which units exist, name them from this list in the reply, in any language): Deluxe King (deluxe-king)', $prompt);
         $this->assertStringNotContainsString('Hidden Loft', $prompt);
     }
 
